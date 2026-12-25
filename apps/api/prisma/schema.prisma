@@ -1,0 +1,1413 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AcademicRecordStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+  SUPERSEDED
+  SOFT_DELETED
+}
+
+enum MembershipRole {
+  STUDENT
+  TEACHER
+  STUDIO_INSTRUCTOR
+  PROGRAM_CHAIR
+  FACULTY_ADMIN
+  QA_ADMIN
+  ACCREDITATION_REVIEWER
+  MENTOR
+  EMPLOYER
+  SYSTEM_ADMIN
+}
+
+enum MembershipScopeType {
+  ORGANIZATION
+  FACULTY
+  DEPARTMENT
+  PROGRAM
+  COURSE
+  COURSE_VERSION
+}
+
+enum AssessmentType {
+  ASSIGNMENT
+  STUDIO_REVIEW
+  PRESENTATION
+  EXAM
+  PORTFOLIO_REVIEW
+  PEER_REVIEW
+}
+
+enum ChallengeKind {
+  DESIGN
+  ANALYSIS
+  RESEARCH
+  CRITIQUE
+  REFLECTION
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  ARCHIVED
+}
+
+enum CritiqueSessionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum EvidenceSourceType {
+  SUBMISSION
+  SUBMISSION_FILE
+  TEACHER_FEEDBACK
+  PEER_REVIEW
+  RUBRIC_SCORE
+  AI_FEEDBACK
+}
+
+enum EvidenceReviewStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+  NEEDS_REVISION
+  ARCHIVED
+}
+
+enum OutcomeSnapshotType {
+  CLO
+  PI
+  PLO
+}
+
+enum AttainmentFormulaType {
+  WEIGHTED_AVERAGE
+  FINAL_ASSESSMENT_ONLY
+  HIGHEST_ACHIEVED_LEVEL
+  LATEST_N_ATTEMPTS
+  THRESHOLD_PASS_FAIL
+}
+
+enum AttainmentTargetType {
+  CLO
+  PI
+  PLO
+}
+
+enum AttainmentRunStatus {
+  COMPLETED
+  FAILED
+  ARCHIVED
+}
+
+enum AITaskType {
+  CRITIQUE
+  TUTOR
+  RAG_RETRIEVAL
+  EVIDENCE_TAGGING
+}
+
+enum AIFeedbackType {
+  CRITIQUE
+  TUTOR
+}
+
+enum AIUsageDeclarationType {
+  NO_AI_USED
+  BRAINSTORMING
+  LANGUAGE_REFINEMENT
+  CRITIQUE
+  PRECEDENT_SEARCH
+  IMAGE_REFERENCE_GENERATION
+  OTHER
+}
+
+enum KnowledgeIngestionStatus {
+  REGISTERED
+  INGESTED
+  FAILED
+  ARCHIVED
+}
+
+enum EvidenceTagSuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum EvidenceTagSource {
+  AI_SUGGESTED
+  MANUAL
+}
+
+enum PortfolioVisibility {
+  PRIVATE
+  INSTITUTION
+  MENTOR_EMPLOYER
+  PUBLIC
+}
+
+enum PortfolioPublicationStatus {
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum CQIActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum AccreditationExportStatus {
+  READY
+  ARCHIVED
+}
+
+enum OperationalDrillType {
+  BACKUP_RESTORE
+  DEPLOYMENT_SMOKE
+  SECURITY_REVIEW
+  PRIVACY_REVIEW
+  DATA_EXPORT_REHEARSAL
+}
+
+enum OperationalDrillStatus {
+  PLANNED
+  PASSED
+  FAILED
+  ARCHIVED
+}
+
+enum PilotSupportPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PilotSupportStatus {
+  OPEN
+  TRIAGED
+  IN_PROGRESS
+  RESOLVED
+  ARCHIVED
+}
+
+model Organization {
+  id                   String                      @id @default(cuid())
+  code                 String                      @unique
+  name                 String
+  status               AcademicRecordStatus        @default(ACTIVE)
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  faculties            Faculty[]
+  courses              Course[]
+  accreditationExports AccreditationExportRecord[]
+
+  @@index([status])
+}
+
+model Faculty {
+  id             String               @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  status         AcademicRecordStatus @default(ACTIVE)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  departments    Department[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model Department {
+  id        String               @id @default(cuid())
+  facultyId String
+  code      String
+  name      String
+  status    AcademicRecordStatus @default(ACTIVE)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  faculty   Faculty              @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  programs  Program[]
+
+  @@unique([facultyId, code])
+  @@index([facultyId, status])
+}
+
+model Program {
+  id                   String                      @id @default(cuid())
+  departmentId         String
+  code                 String
+  name                 String
+  status               AcademicRecordStatus        @default(ACTIVE)
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  department           Department                  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  curriculumVersions   CurriculumVersion[]
+  evidenceRecords      Evidence[]
+  portfolios           Portfolio[]
+  cqiActions           CQIAction[]
+  accreditationExports AccreditationExportRecord[]
+
+  @@unique([departmentId, code])
+  @@index([departmentId, status])
+}
+
+model CurriculumVersion {
+  id                   String                      @id @default(cuid())
+  programId            String
+  versionLabel         String
+  academicYear         String
+  effectiveFrom        DateTime?
+  effectiveTo          DateTime?
+  status               AcademicRecordStatus        @default(ACTIVE)
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  program              Program                     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  plos                 PLO[]
+  courseVersions       CourseVersion[]
+  accreditationExports AccreditationExportRecord[]
+
+  @@unique([programId, versionLabel])
+  @@index([programId, status])
+  @@index([academicYear])
+}
+
+model PLO {
+  id                  String               @id @default(cuid())
+  curriculumVersionId String
+  code                String
+  title               String
+  description         String?
+  position            Int
+  status              AcademicRecordStatus @default(ACTIVE)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  curriculumVersion   CurriculumVersion    @relation(fields: [curriculumVersionId], references: [id], onDelete: Restrict)
+  pis                 PI[]
+  cloMappings         CLOPLOMapping[]
+
+  @@unique([curriculumVersionId, code])
+  @@index([curriculumVersionId, status])
+}
+
+model PI {
+  id                      String                     @id @default(cuid())
+  ploId                   String
+  code                    String
+  title                   String
+  description             String?
+  position                Int
+  status                  AcademicRecordStatus       @default(ACTIVE)
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+  plo                     PLO                        @relation(fields: [ploId], references: [id], onDelete: Restrict)
+  cloMappings             CLOPIMapping[]
+  assessmentMappings      AssessmentPIMapping[]
+  rubricCriterionMappings RubricCriterionPIMapping[]
+  studioProjectMappings   StudioProjectPIMapping[]
+  challengeMappings       ChallengePIMapping[]
+
+  @@unique([ploId, code])
+  @@index([ploId, status])
+}
+
+model Course {
+  id                   String                      @id @default(cuid())
+  organizationId       String
+  code                 String
+  title                String
+  description          String?
+  status               AcademicRecordStatus        @default(ACTIVE)
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  organization         Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions             CourseVersion[]
+  evidenceRecords      Evidence[]
+  accreditationExports AccreditationExportRecord[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model CourseVersion {
+  id                   String                      @id @default(cuid())
+  courseId             String
+  curriculumVersionId  String
+  versionLabel         String
+  title                String
+  syllabusSummary      String?
+  status               AcademicRecordStatus        @default(ACTIVE)
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  course               Course                      @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  curriculumVersion    CurriculumVersion           @relation(fields: [curriculumVersionId], references: [id], onDelete: Restrict)
+  clos                 CLO[]
+  assessments          Assessment[]
+  studioProjects       StudioProject[]
+  submissions          Submission[]
+  evidenceRecords      Evidence[]
+  attainmentRules      AttainmentRule[]
+  attainmentRuns       AttainmentCalculationRun[]
+  attainmentRecords    AttainmentRecord[]
+  knowledgeSources     KnowledgeSource[]
+  aiUsageLogs          AIUsageLog[]
+  cqiActions           CQIAction[]
+  accreditationExports AccreditationExportRecord[]
+
+  @@unique([courseId, curriculumVersionId, versionLabel])
+  @@index([curriculumVersionId, status])
+  @@index([courseId, status])
+}
+
+model CLO {
+  id                      String                      @id @default(cuid())
+  courseVersionId         String
+  code                    String
+  statement               String
+  position                Int
+  status                  AcademicRecordStatus        @default(ACTIVE)
+  createdAt               DateTime                    @default(now())
+  updatedAt               DateTime                    @updatedAt
+  courseVersion           CourseVersion               @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  ploMappings             CLOPLOMapping[]
+  piMappings              CLOPIMapping[]
+  assessmentMappings      AssessmentCLOMapping[]
+  rubricCriterionMappings RubricCriterionCLOMapping[]
+  studioProjectMappings   StudioProjectCLOMapping[]
+  challengeMappings       ChallengeCLOMapping[]
+
+  @@unique([courseVersionId, code])
+  @@index([courseVersionId, status])
+}
+
+model CLOPLOMapping {
+  id        String               @id @default(cuid())
+  cloId     String
+  ploId     String
+  weight    Decimal?             @db.Decimal(5, 2)
+  status    AcademicRecordStatus @default(ACTIVE)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  clo       CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+  plo       PLO                  @relation(fields: [ploId], references: [id], onDelete: Restrict)
+
+  @@unique([cloId, ploId])
+  @@index([ploId, status])
+}
+
+model CLOPIMapping {
+  id        String               @id @default(cuid())
+  cloId     String
+  piId      String
+  weight    Decimal?             @db.Decimal(5, 2)
+  status    AcademicRecordStatus @default(ACTIVE)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  clo       CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+  pi        PI                   @relation(fields: [piId], references: [id], onDelete: Restrict)
+
+  @@unique([cloId, piId])
+  @@index([piId, status])
+}
+
+model Assessment {
+  id                  String                 @id @default(cuid())
+  courseVersionId     String
+  code                String
+  title               String
+  description         String?
+  assessmentType      AssessmentType         @default(ASSIGNMENT)
+  outcomeContributing Boolean                @default(true)
+  status              AcademicRecordStatus   @default(ACTIVE)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  courseVersion       CourseVersion          @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  cloMappings         AssessmentCLOMapping[]
+  piMappings          AssessmentPIMapping[]
+  rubrics             Rubric[]
+  evidenceRecords     Evidence[]
+
+  @@unique([courseVersionId, code])
+  @@index([courseVersionId, status])
+  @@index([assessmentType])
+}
+
+model AssessmentCLOMapping {
+  id           String               @id @default(cuid())
+  assessmentId String
+  cloId        String
+  weight       Decimal?             @db.Decimal(5, 2)
+  status       AcademicRecordStatus @default(ACTIVE)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  assessment   Assessment           @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  clo          CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+
+  @@unique([assessmentId, cloId])
+  @@index([cloId, status])
+}
+
+model AssessmentPIMapping {
+  id           String               @id @default(cuid())
+  assessmentId String
+  piId         String
+  weight       Decimal?             @db.Decimal(5, 2)
+  status       AcademicRecordStatus @default(ACTIVE)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  assessment   Assessment           @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  pi           PI                   @relation(fields: [piId], references: [id], onDelete: Restrict)
+
+  @@unique([assessmentId, piId])
+  @@index([piId, status])
+}
+
+model Rubric {
+  id           String               @id @default(cuid())
+  assessmentId String
+  versionLabel String
+  title        String
+  description  String?
+  status       AcademicRecordStatus @default(ACTIVE)
+  publishedAt  DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  assessment   Assessment           @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  criteria     RubricCriterion[]
+  scores       RubricScore[]
+
+  @@unique([assessmentId, versionLabel])
+  @@index([assessmentId, status])
+  @@index([publishedAt])
+}
+
+model RubricCriterion {
+  id          String                      @id @default(cuid())
+  rubricId    String
+  code        String
+  title       String
+  description String?
+  position    Int
+  maxScore    Decimal                     @db.Decimal(6, 2)
+  status      AcademicRecordStatus        @default(ACTIVE)
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+  rubric      Rubric                      @relation(fields: [rubricId], references: [id], onDelete: Restrict)
+  levels      RubricLevel[]
+  cloMappings RubricCriterionCLOMapping[]
+  piMappings  RubricCriterionPIMapping[]
+  scores      RubricScore[]
+
+  @@unique([rubricId, code])
+  @@index([rubricId, status])
+}
+
+model RubricLevel {
+  id          String               @id @default(cuid())
+  criterionId String
+  label       String
+  description String?
+  score       Decimal              @db.Decimal(6, 2)
+  position    Int
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  criterion   RubricCriterion      @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+
+  @@unique([criterionId, label])
+  @@index([criterionId, status])
+}
+
+model RubricCriterionCLOMapping {
+  id          String               @id @default(cuid())
+  criterionId String
+  cloId       String
+  weight      Decimal?             @db.Decimal(5, 2)
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  criterion   RubricCriterion      @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  clo         CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+
+  @@unique([criterionId, cloId])
+  @@index([cloId, status])
+}
+
+model RubricCriterionPIMapping {
+  id          String               @id @default(cuid())
+  criterionId String
+  piId        String
+  weight      Decimal?             @db.Decimal(5, 2)
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  criterion   RubricCriterion      @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  pi          PI                   @relation(fields: [piId], references: [id], onDelete: Restrict)
+
+  @@unique([criterionId, piId])
+  @@index([piId, status])
+}
+
+model StudioProject {
+  id               String                    @id @default(cuid())
+  courseVersionId  String
+  code             String
+  title            String
+  brief            String?
+  status           AcademicRecordStatus      @default(ACTIVE)
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+  courseVersion    CourseVersion             @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  missions         Mission[]
+  milestones       StudioMilestone[]
+  critiqueSessions CritiqueSession[]
+  cloMappings      StudioProjectCLOMapping[]
+  piMappings       StudioProjectPIMapping[]
+
+  @@unique([courseVersionId, code])
+  @@index([courseVersionId, status])
+}
+
+model StudioProjectCLOMapping {
+  id              String               @id @default(cuid())
+  studioProjectId String
+  cloId           String
+  weight          Decimal?             @db.Decimal(5, 2)
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  studioProject   StudioProject        @relation(fields: [studioProjectId], references: [id], onDelete: Restrict)
+  clo             CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+
+  @@unique([studioProjectId, cloId])
+  @@index([cloId, status])
+}
+
+model StudioProjectPIMapping {
+  id              String               @id @default(cuid())
+  studioProjectId String
+  piId            String
+  weight          Decimal?             @db.Decimal(5, 2)
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  studioProject   StudioProject        @relation(fields: [studioProjectId], references: [id], onDelete: Restrict)
+  pi              PI                   @relation(fields: [piId], references: [id], onDelete: Restrict)
+
+  @@unique([studioProjectId, piId])
+  @@index([piId, status])
+}
+
+model Mission {
+  id               String               @id @default(cuid())
+  studioProjectId  String
+  code             String
+  title            String
+  brief            String?
+  position         Int
+  opensAt          DateTime?
+  dueAt            DateTime?
+  status           AcademicRecordStatus @default(ACTIVE)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  studioProject    StudioProject        @relation(fields: [studioProjectId], references: [id], onDelete: Restrict)
+  challenges       Challenge[]
+  milestones       StudioMilestone[]
+  critiqueSessions CritiqueSession[]
+  submissions      Submission[]
+
+  @@unique([studioProjectId, code])
+  @@index([studioProjectId, status])
+}
+
+model Challenge {
+  id          String                @id @default(cuid())
+  missionId   String
+  code        String
+  title       String
+  brief       String?
+  kind        ChallengeKind         @default(DESIGN)
+  position    Int
+  status      AcademicRecordStatus  @default(ACTIVE)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  mission     Mission               @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  conundrums  Conundrum[]
+  cloMappings ChallengeCLOMapping[]
+  piMappings  ChallengePIMapping[]
+  submissions Submission[]
+
+  @@unique([missionId, code])
+  @@index([missionId, status])
+}
+
+model ChallengeCLOMapping {
+  id          String               @id @default(cuid())
+  challengeId String
+  cloId       String
+  weight      Decimal?             @db.Decimal(5, 2)
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  challenge   Challenge            @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  clo         CLO                  @relation(fields: [cloId], references: [id], onDelete: Restrict)
+
+  @@unique([challengeId, cloId])
+  @@index([cloId, status])
+}
+
+model ChallengePIMapping {
+  id          String               @id @default(cuid())
+  challengeId String
+  piId        String
+  weight      Decimal?             @db.Decimal(5, 2)
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  challenge   Challenge            @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  pi          PI                   @relation(fields: [piId], references: [id], onDelete: Restrict)
+
+  @@unique([challengeId, piId])
+  @@index([piId, status])
+}
+
+model Conundrum {
+  id          String               @id @default(cuid())
+  challengeId String
+  prompt      String
+  context     String?
+  position    Int
+  status      AcademicRecordStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  challenge   Challenge            @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+
+  @@index([challengeId, status])
+}
+
+model StudioMilestone {
+  id              String               @id @default(cuid())
+  studioProjectId String
+  missionId       String?
+  title           String
+  description     String?
+  dueAt           DateTime?
+  position        Int
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  studioProject   StudioProject        @relation(fields: [studioProjectId], references: [id], onDelete: Restrict)
+  mission         Mission?             @relation(fields: [missionId], references: [id], onDelete: Restrict)
+
+  @@index([studioProjectId, status])
+  @@index([missionId])
+}
+
+model CritiqueSession {
+  id              String                @id @default(cuid())
+  studioProjectId String
+  missionId       String?
+  title           String
+  scheduledAt     DateTime?
+  mode            String?
+  status          CritiqueSessionStatus @default(SCHEDULED)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  studioProject   StudioProject         @relation(fields: [studioProjectId], references: [id], onDelete: Restrict)
+  mission         Mission?              @relation(fields: [missionId], references: [id], onDelete: Restrict)
+
+  @@index([studioProjectId, status])
+  @@index([missionId])
+}
+
+model Submission {
+  id              String               @id @default(cuid())
+  courseVersionId String
+  missionId       String?
+  challengeId     String?
+  studentUserId   String
+  title           String
+  content         String?
+  status          SubmissionStatus     @default(SUBMITTED)
+  submittedAt     DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  courseVersion   CourseVersion        @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  mission         Mission?             @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  challenge       Challenge?           @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  files           SubmissionFile[]
+  reflections     Reflection[]
+  peerReviews     PeerReview[]
+  teacherFeedback TeacherFeedback[]
+  evidenceRecords Evidence[]
+  rubricScores    RubricScore[]
+  aiFeedback      AIFeedback[]
+  aiUsageLogs     AIUsageLog[]
+  aiDeclarations  AIUsageDeclaration[]
+
+  @@index([courseVersionId, status])
+  @@index([missionId])
+  @@index([challengeId])
+  @@index([studentUserId])
+}
+
+model Reflection {
+  id           String               @id @default(cuid())
+  submissionId String
+  authorUserId String
+  prompt       String?
+  content      String
+  status       AcademicRecordStatus @default(ACTIVE)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  submission   Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, status])
+  @@index([authorUserId])
+}
+
+model SubmissionFile {
+  id               String               @id @default(cuid())
+  submissionId     String
+  uploadedByUserId String
+  fileName         String
+  mimeType         String?
+  sizeBytes        Int?
+  storageProvider  String               @default("object-storage")
+  bucket           String
+  objectKey        String               @unique
+  checksumSha256   String?
+  metadata         Json?
+  status           AcademicRecordStatus @default(ACTIVE)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  submission       Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  evidenceRecords  Evidence[]
+
+  @@index([submissionId, status])
+  @@index([uploadedByUserId])
+  @@index([bucket, objectKey])
+}
+
+model TeacherFeedback {
+  id              String               @id @default(cuid())
+  submissionId    String
+  authorUserId    String
+  content         String
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  submission      Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  evidenceRecords Evidence[]
+
+  @@index([submissionId, status])
+  @@index([authorUserId])
+}
+
+model PeerReview {
+  id              String               @id @default(cuid())
+  submissionId    String
+  reviewerUserId  String
+  feedback        String
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  submission      Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  evidenceRecords Evidence[]
+
+  @@index([submissionId, status])
+  @@index([reviewerUserId])
+}
+
+model AIUsageDeclaration {
+  id            String                 @id @default(cuid())
+  submissionId  String
+  studentUserId String
+  usageType     AIUsageDeclarationType
+  description   String?
+  status        AcademicRecordStatus   @default(ACTIVE)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  submission    Submission             @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+
+  @@unique([submissionId, usageType])
+  @@index([submissionId, status])
+  @@index([studentUserId])
+}
+
+model KnowledgeSource {
+  id              String                   @id @default(cuid())
+  courseVersionId String?
+  title           String
+  description     String?
+  uri             String?
+  ingestionStatus KnowledgeIngestionStatus @default(REGISTERED)
+  chunkCount      Int                      @default(0)
+  lastIngestedAt  DateTime?
+  ingestionError  String?
+  status          AcademicRecordStatus     @default(ACTIVE)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  courseVersion   CourseVersion?           @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  chunks          KnowledgeChunk[]
+
+  @@index([courseVersionId, status])
+  @@index([title])
+}
+
+model KnowledgeChunk {
+  id                 String               @id @default(cuid())
+  knowledgeSourceId  String
+  sectionLabel       String?
+  content            String
+  embedding          Float[]              @default([])
+  embeddingProvider  String?
+  embeddingModel     String?
+  embeddingDimension Int                  @default(0)
+  embeddedAt         DateTime?
+  status             AcademicRecordStatus @default(ACTIVE)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  knowledgeSource    KnowledgeSource      @relation(fields: [knowledgeSourceId], references: [id], onDelete: Restrict)
+
+  @@index([knowledgeSourceId, status])
+}
+
+model AIUsageLog {
+  id              String                  @id @default(cuid())
+  userId          String?
+  courseVersionId String?
+  submissionId    String?
+  taskType        AITaskType
+  promptMetadata  Json
+  model           String
+  inputTokens     Int                     @default(0)
+  outputTokens    Int                     @default(0)
+  sourceDocuments Json?
+  outputType      String
+  createdAt       DateTime                @default(now())
+  courseVersion   CourseVersion?          @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  submission      Submission?             @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  feedbackRecords AIFeedback[]
+  tagSuggestions  EvidenceTagSuggestion[]
+
+  @@index([userId])
+  @@index([courseVersionId, taskType])
+  @@index([submissionId, taskType])
+  @@index([createdAt])
+}
+
+model AIFeedback {
+  id                 String               @id @default(cuid())
+  submissionId       String
+  usageLogId         String
+  requestedByUserId  String?
+  feedbackType       AIFeedbackType       @default(CRITIQUE)
+  advisoryNotice     String
+  summary            String
+  structuredResponse Json
+  status             AcademicRecordStatus @default(ACTIVE)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  submission         Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  usageLog           AIUsageLog           @relation(fields: [usageLogId], references: [id], onDelete: Restrict)
+  evidenceRecords    Evidence[]
+
+  @@index([submissionId, status])
+  @@index([usageLogId])
+  @@index([requestedByUserId])
+}
+
+model Evidence {
+  id                String                    @id @default(cuid())
+  programId         String
+  courseId          String
+  courseVersionId   String
+  studentUserId     String
+  assessmentId      String?
+  submissionId      String?
+  submissionFileId  String?
+  teacherFeedbackId String?
+  peerReviewId      String?
+  rubricScoreId     String?
+  aiFeedbackId      String?
+  sourceType        EvidenceSourceType
+  title             String
+  summary           String?
+  artifactUri       String?
+  mappingSnapshot   Json
+  reviewStatus      EvidenceReviewStatus      @default(PENDING_REVIEW)
+  status            AcademicRecordStatus      @default(ACTIVE)
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  reviewNote        String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  program           Program                   @relation(fields: [programId], references: [id], onDelete: Restrict)
+  course            Course                    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  courseVersion     CourseVersion             @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  assessment        Assessment?               @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  submission        Submission?               @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  submissionFile    SubmissionFile?           @relation(fields: [submissionFileId], references: [id], onDelete: Restrict)
+  teacherFeedback   TeacherFeedback?          @relation(fields: [teacherFeedbackId], references: [id], onDelete: Restrict)
+  peerReview        PeerReview?               @relation(fields: [peerReviewId], references: [id], onDelete: Restrict)
+  rubricScore       RubricScore?              @relation(fields: [rubricScoreId], references: [id], onDelete: Restrict)
+  aiFeedback        AIFeedback?               @relation(fields: [aiFeedbackId], references: [id], onDelete: Restrict)
+  outcomeSnapshots  EvidenceOutcomeSnapshot[]
+  tags              EvidenceTag[]
+  tagSuggestions    EvidenceTagSuggestion[]
+  portfolioLinks    PortfolioEvidenceLink[]
+
+  @@index([programId, status])
+  @@index([courseId, status])
+  @@index([courseVersionId, status])
+  @@index([studentUserId, status])
+  @@index([assessmentId, status])
+  @@index([rubricScoreId])
+  @@index([aiFeedbackId])
+  @@index([reviewStatus, status])
+  @@index([createdAt])
+}
+
+model Portfolio {
+  id                   String                     @id @default(cuid())
+  studentUserId        String
+  programId            String?
+  title                String
+  professionalSummary  String?
+  visibility           PortfolioVisibility        @default(PRIVATE)
+  publishedAt          DateTime?
+  publicationConsentAt DateTime?
+  status               AcademicRecordStatus       @default(ACTIVE)
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  program              Program?                   @relation(fields: [programId], references: [id], onDelete: Restrict)
+  projects             PortfolioProject[]
+  visibilityPolicy     PortfolioVisibilityPolicy?
+  publications         PortfolioPublication[]
+
+  @@index([studentUserId, status])
+  @@index([programId, status])
+  @@index([visibility, status])
+  @@index([publishedAt])
+}
+
+model PortfolioProject {
+  id            String                  @id @default(cuid())
+  portfolioId   String
+  title         String
+  description   String?
+  reflection    String?
+  position      Int                     @default(1)
+  status        AcademicRecordStatus    @default(ACTIVE)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  portfolio     Portfolio               @relation(fields: [portfolioId], references: [id], onDelete: Restrict)
+  evidenceLinks PortfolioEvidenceLink[]
+
+  @@index([portfolioId, status])
+}
+
+model PortfolioEvidenceLink {
+  id                 String               @id @default(cuid())
+  portfolioProjectId String
+  evidenceId         String
+  rationale          String?
+  position           Int                  @default(1)
+  evidenceSnapshot   Json
+  status             AcademicRecordStatus @default(ACTIVE)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  portfolioProject   PortfolioProject     @relation(fields: [portfolioProjectId], references: [id], onDelete: Restrict)
+  evidence           Evidence             @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+
+  @@unique([portfolioProjectId, evidenceId])
+  @@index([evidenceId, status])
+  @@index([portfolioProjectId, status])
+}
+
+model PortfolioVisibilityPolicy {
+  id                          String               @id @default(cuid())
+  portfolioId                 String               @unique
+  visibility                  PortfolioVisibility  @default(PRIVATE)
+  studentConsentRequired      Boolean              @default(true)
+  studentConsentedAt          DateTime?
+  institutionPolicyAllowed    Boolean              @default(false)
+  institutionPolicyApprovedBy String?
+  policyNote                  String?
+  status                      AcademicRecordStatus @default(ACTIVE)
+  createdAt                   DateTime             @default(now())
+  updatedAt                   DateTime             @updatedAt
+  portfolio                   Portfolio            @relation(fields: [portfolioId], references: [id], onDelete: Restrict)
+
+  @@index([visibility, status])
+  @@index([institutionPolicyApprovedBy])
+}
+
+model PortfolioPublication {
+  id                     String                     @id @default(cuid())
+  portfolioId            String
+  visibility             PortfolioVisibility
+  status                 PortfolioPublicationStatus @default(PUBLISHED)
+  publishedByUserId      String?
+  publishedAt            DateTime                   @default(now())
+  studentConsentedAt     DateTime?
+  institutionPolicyBasis String?
+  createdAt              DateTime                   @default(now())
+  portfolio              Portfolio                  @relation(fields: [portfolioId], references: [id], onDelete: Restrict)
+
+  @@index([portfolioId, status])
+  @@index([visibility, status])
+  @@index([publishedAt])
+}
+
+model EvidenceTagSuggestion {
+  id                    String                      @id @default(cuid())
+  evidenceId            String
+  suggestedByUsageLogId String?
+  outcomeType           OutcomeSnapshotType
+  outcomeId             String
+  code                  String
+  title                 String
+  confidence            Decimal                     @db.Decimal(5, 4)
+  rationale             String
+  status                EvidenceTagSuggestionStatus @default(PENDING)
+  reviewedByUserId      String?
+  reviewedAt            DateTime?
+  reviewNote            String?
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+  evidence              Evidence                    @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  suggestedByUsageLog   AIUsageLog?                 @relation(fields: [suggestedByUsageLogId], references: [id], onDelete: Restrict)
+  approvedTag           EvidenceTag?
+
+  @@index([evidenceId, status])
+  @@index([outcomeType, outcomeId])
+  @@index([suggestedByUsageLogId])
+}
+
+model EvidenceTag {
+  id               String                 @id @default(cuid())
+  evidenceId       String
+  suggestionId     String?                @unique
+  outcomeType      OutcomeSnapshotType
+  outcomeId        String
+  code             String
+  title            String
+  source           EvidenceTagSource
+  approvedByUserId String
+  approvedAt       DateTime
+  status           AcademicRecordStatus   @default(ACTIVE)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  evidence         Evidence               @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  suggestion       EvidenceTagSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: Restrict)
+
+  @@unique([evidenceId, outcomeType, outcomeId])
+  @@index([evidenceId, status])
+  @@index([outcomeType, outcomeId])
+}
+
+model EvidenceOutcomeSnapshot {
+  id                String              @id @default(cuid())
+  evidenceId        String
+  outcomeType       OutcomeSnapshotType
+  outcomeId         String
+  code              String
+  title             String
+  parentOutcomeId   String?
+  parentOutcomeCode String?
+  weight            Decimal?            @db.Decimal(5, 2)
+  source            String
+  createdAt         DateTime            @default(now())
+  evidence          Evidence            @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+
+  @@index([evidenceId, outcomeType])
+  @@index([outcomeType, outcomeId])
+}
+
+model RubricScore {
+  id              String               @id @default(cuid())
+  submissionId    String
+  rubricId        String
+  criterionId     String
+  scoredByUserId  String
+  score           Decimal              @db.Decimal(8, 4)
+  feedback        String?
+  status          AcademicRecordStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  submission      Submission           @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  rubric          Rubric               @relation(fields: [rubricId], references: [id], onDelete: Restrict)
+  criterion       RubricCriterion      @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  evidenceRecords Evidence[]
+
+  @@unique([submissionId, criterionId])
+  @@index([submissionId, status])
+  @@index([rubricId, status])
+  @@index([criterionId, status])
+  @@index([scoredByUserId])
+}
+
+model AttainmentRule {
+  id                String                     @id @default(cuid())
+  courseVersionId   String
+  targetType        AttainmentTargetType
+  formula           AttainmentFormulaType
+  threshold         Decimal                    @default(50) @db.Decimal(8, 4)
+  latestAttempts    Int?
+  status            AcademicRecordStatus       @default(ACTIVE)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  courseVersion     CourseVersion              @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  calculationRuns   AttainmentCalculationRun[]
+  attainmentRecords AttainmentRecord[]
+
+  @@unique([courseVersionId, targetType, formula])
+  @@index([courseVersionId, status])
+  @@index([targetType, formula])
+}
+
+model AttainmentCalculationRun {
+  id                String              @id @default(cuid())
+  courseVersionId   String
+  ruleId            String
+  status            AttainmentRunStatus @default(COMPLETED)
+  startedByUserId   String?
+  completedAt       DateTime?
+  errorMessage      String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  courseVersion     CourseVersion       @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  rule              AttainmentRule      @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  attainmentRecords AttainmentRecord[]
+
+  @@index([courseVersionId, status])
+  @@index([ruleId, status])
+  @@index([createdAt])
+}
+
+model AttainmentRecord {
+  id               String                   @id @default(cuid())
+  runId            String
+  ruleId           String
+  courseVersionId  String
+  studentUserId    String
+  targetType       AttainmentTargetType
+  targetId         String
+  targetCode       String
+  targetTitle      String
+  formula          AttainmentFormulaType
+  rawScore         Decimal                  @db.Decimal(8, 4)
+  normalizedScore  Decimal                  @db.Decimal(8, 4)
+  achieved         Boolean
+  evidenceCount    Int
+  status           AcademicRecordStatus     @default(ACTIVE)
+  isManualOverride Boolean                  @default(false)
+  overrideReason   String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  run              AttainmentCalculationRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  rule             AttainmentRule           @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  courseVersion    CourseVersion            @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  cqiActions       CQIAction[]
+
+  @@index([runId, status])
+  @@index([ruleId, status])
+  @@index([courseVersionId, targetType])
+  @@index([studentUserId, targetType])
+  @@index([targetType, targetId])
+}
+
+model CQIAction {
+  id                 String                @id @default(cuid())
+  programId          String?
+  courseVersionId    String?
+  attainmentRecordId String?
+  targetType         AttainmentTargetType?
+  targetId           String?
+  targetCode         String?
+  targetTitle        String?
+  title              String
+  description        String?
+  rootCause          String?
+  plannedAction      String
+  ownerUserId        String?
+  dueAt              DateTime?
+  completedAt        DateTime?
+  status             CQIActionStatus       @default(OPEN)
+  createdByUserId    String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  program            Program?              @relation(fields: [programId], references: [id], onDelete: Restrict)
+  courseVersion      CourseVersion?        @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+  attainmentRecord   AttainmentRecord?     @relation(fields: [attainmentRecordId], references: [id], onDelete: Restrict)
+
+  @@index([programId, status])
+  @@index([courseVersionId, status])
+  @@index([attainmentRecordId, status])
+  @@index([targetType, targetId])
+  @@index([ownerUserId, status])
+  @@index([dueAt])
+}
+
+model AccreditationExportRecord {
+  id                    String                    @id @default(cuid())
+  title                 String
+  description           String?
+  organizationId        String?
+  programId             String?
+  curriculumVersionId   String?
+  courseId              String?
+  courseVersionId       String?
+  cohort                String?
+  academicTerm          String?
+  requestedByUserId     String?
+  filters               Json
+  packageSnapshot       Json
+  evidenceCount         Int                       @default(0)
+  attainmentRecordCount Int                       @default(0)
+  cqiActionCount        Int                       @default(0)
+  auditLogCount         Int                       @default(0)
+  status                AccreditationExportStatus @default(READY)
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  organization          Organization?             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  program               Program?                  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  curriculumVersion     CurriculumVersion?        @relation(fields: [curriculumVersionId], references: [id], onDelete: Restrict)
+  course                Course?                   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  courseVersion         CourseVersion?            @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@index([programId, status])
+  @@index([curriculumVersionId, status])
+  @@index([courseId, status])
+  @@index([courseVersionId, status])
+  @@index([requestedByUserId])
+  @@index([createdAt])
+}
+
+model OperationalDrillRecord {
+  id                String                 @id @default(cuid())
+  drillType         OperationalDrillType
+  status            OperationalDrillStatus @default(PLANNED)
+  title             String
+  summary           String?
+  notes             String?
+  evidenceUri       String?
+  performedByUserId String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([drillType, status])
+  @@index([performedByUserId])
+  @@index([completedAt])
+  @@index([createdAt])
+}
+
+model PilotSupportRequest {
+  id             String               @id @default(cuid())
+  title          String
+  description    String
+  category       String
+  priority       PilotSupportPriority @default(MEDIUM)
+  status         PilotSupportStatus   @default(OPEN)
+  reporterUserId String?
+  ownerUserId    String?
+  entityType     String?
+  entityId       String?
+  resolutionNote String?
+  resolvedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@index([status, priority])
+  @@index([category, status])
+  @@index([reporterUserId, status])
+  @@index([ownerUserId, status])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id              String             @id @default(cuid())
+  recipientUserId String?
+  recipientRole   MembershipRole?
+  title           String
+  message         String
+  entityType      String?
+  entityId        String?
+  status          NotificationStatus @default(UNREAD)
+  readAt          DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([recipientUserId, status])
+  @@index([recipientRole, status])
+  @@index([entityType, entityId])
+}
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  displayName String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  memberships Membership[]
+}
+
+model Membership {
+  id        String              @id @default(cuid())
+  userId    String
+  role      MembershipRole
+  scopeType MembershipScopeType
+  scopeId   String
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  user      User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, role, scopeType, scopeId])
+  @@index([scopeType, scopeId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorUserId])
+  @@index([createdAt])
+}
